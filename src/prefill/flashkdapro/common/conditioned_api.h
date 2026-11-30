@@ -36,6 +36,17 @@
 #include <cstdint>
 
 namespace flashkda {
+// Existing direct precision-repair window, also used by local token staging.
+inline constexpr int KDA_DIRECT_MAX_TOKENS = 3;
+inline constexpr int KDA_REPAIR_CACHE_MIN_TOKENS = 2048;
+// Shorter requests retain serial repair to avoid extra launches.
+inline constexpr int KDA_TRACK_REPAIR_CACHE_MIN_TOKENS = 16384;
+// Optional, write-only radix checkpoint. Indices remain live device inputs.
+struct TrackState {
+    float* state = nullptr;
+    const void* chunk_idx = nullptr;
+    bool int64 = false;
+};
 // Call-local, by-value descriptors. Device offsets/indices remain live inputs
 // on every Graph replay; no mutable metadata is cached in this descriptor.
 struct ConditionedArguments {
@@ -48,21 +59,24 @@ struct ConditionedArguments {
     const float* value_scales = nullptr;
     int32_t* value_flags = nullptr;
     int tokens, heads, sequences, beta_stride;
+    int64_t q_stride, k_stride, v_stride;
     int initial_slots, final_slots;
     bool state_fp32, fla_normalization;
     bool value_guard = false, preserve_initial = false, publish_fast_state = false;
     bool force_direct = false;
     double scale, lower_bound;
 };
-void launch_conditioned_workspace_snapshot(ConditionedArguments args, const void* ws,
+void launch_conditioned_workspace_snapshot(ConditionedArguments args, void* ws,
                                              int total_tiles, int32_t* flags,
-                                             float* snapshot, hggcStream_t stream);
+                                             float* snapshot, hggcStream_t stream,
+                                             TrackState track = {}, bool local_fp32 = false);
 void launch_conditioned_repair(ConditionedArguments args, const int32_t* flags,
-                               const float* snapshot, hggcStream_t stream);
-int64_t conditioned_cache_bytes(int capacity);
+                               const float* snapshot, hggcStream_t stream,
+                               bool cache_short_tokens = false);
+int64_t conditioned_cache_bytes(int capacity, bool tracking = false);
 void launch_conditioned_repair_cached(ConditionedArguments args, const int32_t* flags,
                                       const float* snapshot, void* workspace,
-                                      int capacity, hggcStream_t stream);
+                                      int capacity, hggcStream_t stream, TrackState track = {});
 void launch_conditioned_direct(ConditionedArguments args, bool float_state, hggcStream_t stream,
                                int32_t* output_flags = nullptr, const float* initial_snapshot = nullptr);
 void launch_conditioned_preserve(ConditionedArguments args, float* snapshot, hggcStream_t stream);

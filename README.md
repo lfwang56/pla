@@ -95,6 +95,16 @@ single-sequence 8K CP kernels for 6 and 12 value heads. Folded prefill uses
 FP32 coefficient preparation and CP transitions for long weak-decay
 recurrences. CP retains the full prefix history across segments.
 
+### KDA prefill state precision
+
+KDA prefill retains an FP32 master state by default (`state_accum_dtype=None`
+or `torch.float32`). BF16 inputs and BF16 MMA operands are supported in this
+mode. `state_accum_dtype=torch.bfloat16` is an experimental performance option:
+rounding the carry can lose accumulated weak decay or small updates over long
+sequences, even when input, final and radix checkpoint storage are FP32.
+Numerical repair mitigates some cases but does not guarantee accuracy for all
+inputs. Use FP32 residency for accuracy-sensitive workloads.
+
 ### vLLM KDA ReplaySSM
 
 `kda_replay_verify` reads paged checkpoints, returns BF16 attention output,

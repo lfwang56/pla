@@ -129,3 +129,19 @@ def test_kimi_k3_real_gate_prefill_matches_reference():
     state_error = reference.err_ratio(final[0].cpu(), expected_final)
     assert output_error < reference.TOL
     assert state_error < reference.TOL
+
+
+@pytest.mark.skipif(not torch.cuda.is_available() or torch.cuda.get_device_capability() != (8, 9),
+                    reason="requires TC02 PPU")
+@pytest.mark.parametrize("resident", [torch.float32, torch.bfloat16])
+@pytest.mark.parametrize("cp", ["0", "2"])
+def test_real_gate_passive_carry(monkeypatch, resident, cp):
+    """Long weak-decay carry is checked independently, beyond random Q/K/V."""
+    monkeypatch.setenv("PLA_FLASHKDA_CP", cp)
+    path = REFERENCE.parent.parent / "precision_repro.py"
+    spec = importlib.util.spec_from_file_location("kda_precision_repro", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for row in module.run_case("real-gate", resident, cp=cp):
+        assert row["output_relative_l2"] < .025, row
+        assert row["state_relative_l2"] < .025, row
